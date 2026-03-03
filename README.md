@@ -1,61 +1,71 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400"></a></p>
+# MyInfo Singpass Laravel Demo
 
-<p align="center">
-<a href="https://travis-ci.org/laravel/framework"><img src="https://travis-ci.org/laravel/framework.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://poser.pugx.org/laravel/framework/d/total.svg" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://poser.pugx.org/laravel/framework/v/stable.svg" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://poser.pugx.org/laravel/framework/license.svg" alt="License"></a>
-</p>
+A minimal demo app showcasing the [devlin/myinfo-singpass-laravel](https://packagist.org/packages/devlin/myinfo-singpass-laravel) package — a PHP Laravel package for Singpass / MyInfo v5 integration using OIDC + FAPI 2.0.
 
-## About Laravel
+## What this demo does
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+1. Shows a landing page with a **Sign in with Singpass** button
+2. Redirects to Singpass for authentication
+3. Handles the callback and exchanges the authorization code for tokens
+4. Fetches and displays the raw MyInfo profile
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Requirements
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP >= 7.4
+- Composer
+- A registered Singpass client (from [developer.singpass.gov.sg](https://developer.singpass.gov.sg))
+- JWK key files for signing and encryption (see package README for generation steps)
 
-## Learning Laravel
+## Setup
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+**1. Install dependencies**
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 1500 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+composer install
+```
 
-## Laravel Sponsors
+**2. Configure environment**
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
+```bash
+cp .env.example .env
+php artisan key:generate
+```
 
-### Premium Partners
+Edit `.env` with your Singpass credentials:
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[OP.GG](https://op.gg)**
+```dotenv
+MYINFO_CLIENT_ID=your_client_id
+MYINFO_REDIRECT_URI=http://localhost:8080/verification/singpass/callback
+MYINFO_ISSUER_URL=https://stg-id.singpass.gov.sg/fapi
+MYINFO_SCOPES="openid uinfin name email"
 
-## Contributing
+MYINFO_OIDC_PRIVATE_SIG_JWK_PATH=./myinfo/private_sig.jwk.json
+MYINFO_OIDC_PRIVATE_ENC_JWK_PATH=./myinfo/private_enc.jwk.json
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+**3. Run**
 
-## Code of Conduct
+```bash
+php artisan serve --port=8080
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Visit [http://localhost:8080](http://localhost:8080)
 
-## Security Vulnerabilities
+## Package
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+This demo uses **[devlin/myinfo-singpass-laravel](https://packagist.org/packages/devlin/myinfo-singpass-laravel)**.
 
-## License
+The entire integration fits in a single controller (`app/Http/Controllers/TestController.php`) using the `MyInfo` facade:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```php
+use MyInfo\Laravel\Facades\MyInfo;
+
+// Build authorization URL
+$url = MyInfo::buildAuthorizeUrl(['state' => $state, 'nonce' => $nonce, 'code_verifier' => $codeVerifier]);
+
+// Exchange code for tokens
+$token = MyInfo::exchangeToken($code, null, ['code_verifier' => $codeVerifier, 'nonce' => $nonce]);
+
+// Fetch person data
+$person = MyInfo::getPerson($token->getValue())->toArray();
+```
